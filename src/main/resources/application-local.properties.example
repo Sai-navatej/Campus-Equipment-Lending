@@ -1,0 +1,4 @@
+# Copy to application-local.properties (gitignored) and fill in local PostgreSQL credentials
+spring.datasource.url=jdbc:postgresql://localhost:5432/campus_equipment_lending
+spring.datasource.username=campus_lending
+spring.datasource.password=<your_local_password>
