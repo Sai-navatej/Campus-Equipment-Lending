@@ -1,13 +1,15 @@
 package edu.sst.campusequipmentlending.service;
 
+import edu.sst.campusequipmentlending.exception.InvalidRequestException;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 final class ValidationSupport {
 
@@ -16,36 +18,40 @@ final class ValidationSupport {
 	private ValidationSupport() {
 	}
 
-	static String requireNonBlank(String value, String fieldName, int maxLength) {
+	static String requireTrimmedLength(String value, String fieldName, int minLength, int maxLength) {
 		if (value == null || value.isBlank()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, fieldName + " must not be null or blank");
+			throw new InvalidRequestException(fieldName + " must not be null or blank");
 		}
 		String trimmed = value.trim();
-		if (trimmed.length() > maxLength) {
-			throw new ResponseStatusException(
-					HttpStatus.BAD_REQUEST,
-					fieldName + " must be at most " + maxLength + " characters"
+		if (trimmed.length() < minLength || trimmed.length() > maxLength) {
+			throw new InvalidRequestException(
+					fieldName + " must be between " + minLength + " and " + maxLength + " characters after trimming"
 			);
 		}
 		return trimmed;
 	}
 
 	static String requireValidEmail(String email) {
-		String trimmed = requireNonBlank(email, "Contact email", 255);
-		if (!EMAIL_PATTERN.matcher(trimmed).matches()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contact email must be a valid email address");
+		if (email == null || email.isBlank()) {
+			throw new InvalidRequestException("Contact email must not be null or blank");
 		}
-		return trimmed;
+		if (email.length() > 254 || !EMAIL_PATTERN.matcher(email).matches()) {
+			throw new InvalidRequestException("Contact email must be a valid email address of at most 254 characters");
+		}
+		return email;
 	}
 
 	static Set<String> normalizeTags(List<String> tags) {
-		Set<String> normalized = new LinkedHashSet<>();
 		if (tags == null) {
-			return normalized;
+			throw new InvalidRequestException("Tags array must not be null");
 		}
+		if (tags.size() > 10) {
+			throw new InvalidRequestException("At most 10 tags are allowed");
+		}
+		Set<String> normalized = new LinkedHashSet<>();
 		Set<String> seenLower = new HashSet<>();
 		for (String rawTag : tags) {
-			String trimmed = requireNonBlank(rawTag, "Tag", 100);
+			String trimmed = requireTrimmedLength(rawTag, "Tag", 1, 40);
 			String lower = trimmed.toLowerCase(Locale.ROOT);
 			if (seenLower.add(lower)) {
 				normalized.add(trimmed);
@@ -55,13 +61,23 @@ final class ValidationSupport {
 	}
 
 	static String requireSearchTag(String tag) {
-		return requireNonBlank(tag, "Search tag", 100);
+		return requireTrimmedLength(tag, "Search tag", 1, 40);
 	}
 
 	static Long requirePositiveId(Long id, String fieldName) {
 		if (id == null || id <= 0) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, fieldName + " must be a positive number");
+			throw new InvalidRequestException(fieldName + " must be a positive number");
 		}
 		return id;
+	}
+
+	static Pageable createPageable(int page, int size) {
+		if (page < 0) {
+			throw new InvalidRequestException("Page index must be at least 0");
+		}
+		if (size < 1 || size > 100) {
+			throw new InvalidRequestException("Page size must be between 1 and 100");
+		}
+		return PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
 	}
 }

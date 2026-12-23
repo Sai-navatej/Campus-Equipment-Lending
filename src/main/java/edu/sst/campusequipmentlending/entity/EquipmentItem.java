@@ -23,15 +23,15 @@ public class EquipmentItem {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(name = "asset_name", nullable = false, length = 150)
+	@Column(name = "asset_name", nullable = false, length = 100)
 	private String assetName;
 
-	@Column(name = "description", nullable = false, length = 2000)
+	@Column(name = "description", nullable = false, length = 1000)
 	private String description;
 
 	@ElementCollection
 	@CollectionTable(name = "equipment_item_tags", joinColumns = @JoinColumn(name = "equipment_item_id"))
-	@Column(name = "tag", nullable = false, length = 100)
+	@Column(name = "tag", nullable = false, length = 40)
 	@BatchSize(size = 50)
 	private Set<String> tags = new LinkedHashSet<>();
 

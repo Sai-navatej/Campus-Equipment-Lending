@@ -24,18 +24,18 @@ public class LendingDeskProfile {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(name = "desk_name", nullable = false, length = 150)
+	@Column(name = "desk_name", nullable = false, length = 100)
 	private String deskName;
 
-	@Column(name = "email", nullable = false, unique = true, length = 255)
+	@Column(name = "email", nullable = false, unique = true, length = 254)
 	private String email;
 
-	@Column(name = "equipment_summary", nullable = false, length = 2000)
+	@Column(name = "equipment_summary", nullable = false, length = 1000)
 	private String equipmentSummary;
 
 	@ElementCollection
 	@CollectionTable(name = "lending_desk_profile_tags", joinColumns = @JoinColumn(name = "profile_id"))
-	@Column(name = "tag", nullable = false, length = 100)
+	@Column(name = "tag", nullable = false, length = 40)
 	@BatchSize(size = 50)
 	private Set<String> tags = new LinkedHashSet<>();
 

@@ -1,6 +1,6 @@
-# Campus Equipment Lending (Spring Boot Lab 02)
+# Campus Equipment Lending (Spring Boot Lab 02 & Lab 03)
 
-Spring Boot REST API for **Campus Equipment Lending**, managing campus lending desks (`LendingDeskProfile`) and individual physical equipment listings (`EquipmentItem`) with strict DTO boundaries, service-layer validation, JPA relationships, and custom JPQL queries backed by PostgreSQL.
+Spring Boot REST API for **Campus Equipment Lending**, managing campus lending desks (`LendingDeskProfile`) and individual physical equipment listings (`EquipmentItem`) with Jakarta Bean Validation, database-level pagination, custom exceptions, and centralized `@RestControllerAdvice` error handling backed by PostgreSQL.
 
 - **Application Name:** `Campus Equipment Lending`
 - **Base Package:** `edu.sst.campusequipmentlending`
@@ -48,107 +48,77 @@ The API runs on `http://localhost:8080`.
 
 ---
 
-## 2. API Endpoints & Examples
+## 2. API Endpoints & Pagination
+
+All five collection routes paginate in the database (`Pageable`, sorted by `id` ascending) and return `LendingDeskProfilePageResponse` or `EquipmentItemPageResponse` with JSON properties: `content`, `page`, `size`, `totalElements`, `totalPages`, `first`, `last`.
+
+- `page`: zero-based index (`default = 0`, `min = 0`)
+- `size`: page size (`default = 10`, `min = 1`, `max = 100`)
+- Out-of-range pages return `200 OK` with `content: []` and accurate totals.
+- No matches return `200 OK` with `content: []`, `totalElements: 0`, `totalPages: 0`, `first: true`, `last: true`.
 
 ### LendingDeskProfile (`/api/profiles`)
 
-| Method | Endpoint | Controller Method | Description | Status Codes |
+| Method | Endpoint | Controller Method | Validation | Response / Status Codes |
 |---|---|---|---|---|
-| `POST` | `/api/profiles` | `create` | Create a lending desk profile | `201 Created`, `400 Bad Request`, `409 Conflict` |
-| `GET` | `/api/profiles` | `findAll` | List all profiles (`[]` if none) | `200 OK` |
-| `GET` | `/api/profiles/{id}` | `findById` | Get profile by ID | `200 OK`, `404 Not Found` |
-| `PUT` | `/api/profiles/{id}` | `replace` | Replace full editable state | `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
-| `PATCH` | `/api/profiles/{id}` | `patch` | Partial update of supplied fields | `200 OK`, `400 Bad Request`, `404 Not Found`, `409 Conflict` |
-| `GET` | `/api/profiles/search?tag={tag}` | `searchByTag` | Case-insensitive complete-tag search | `200 OK`, `400 Bad Request` |
+| `POST` | `/api/profiles` | `create` | `@Valid` `LendingDeskProfileCreateRequest` | `201 Created` (`LendingDeskProfileResponse`), `400`, `409` |
+| `GET` | `/api/profiles` | `findAll` | `page` (`>= 0`), `size` (`1..100`) | `200 OK` (`LendingDeskProfilePageResponse`), `400` |
+| `GET` | `/api/profiles/{id}` | `findById` | `@Positive id` | `200 OK` (`LendingDeskProfileResponse`), `400`, `404` |
+| `PUT` | `/api/profiles/{id}` | `replace` | `@Positive id` + `@Valid` `ReplaceRequest` | `200 OK` (`LendingDeskProfileResponse`), `400`, `404`, `409` |
+| `PATCH` | `/api/profiles/{id}` | `patch` | `@Positive id` + `@Valid` `PatchRequest` | `200 OK` (`LendingDeskProfileResponse`), `400`, `404`, `409` |
+| `GET` | `/api/profiles/search?tag={tag}` | `searchByTag` | `tag` (1..40 trimmed), `page`, `size` | `200 OK` (`LendingDeskProfilePageResponse`), `400` |
 
 ### EquipmentItem (`/api/listings`)
 
-| Method | Endpoint | Controller Method | Description | Status Codes |
+| Method | Endpoint | Controller Method | Validation | Response / Status Codes |
 |---|---|---|---|---|
-| `POST` | `/api/listings` | `create` | Create an equipment listing | `201 Created`, `400 Bad Request`, `404 Not Found` (unknown `ownerId`) |
-| `GET` | `/api/listings` | `findAll` | List all listings (`[]` if none) | `200 OK` |
-| `GET` | `/api/listings/{id}` | `findById` | Get listing by ID | `200 OK`, `404 Not Found` |
-| `PUT` | `/api/listings/{id}` | `replace` | Replace full editable state | `200 OK`, `400 Bad Request`, `404 Not Found` |
-| `PATCH` | `/api/listings/{id}` | `patch` | Partial update of supplied fields | `200 OK`, `400 Bad Request`, `404 Not Found` |
-| `GET` | `/api/listings/search?tag={tag}` | `searchByTag` | Case-insensitive complete-tag search | `200 OK`, `400 Bad Request` |
-| `GET` | `/api/listings/by-owner/{ownerId}` | `findByOwnerId` | Listings for an existing desk | `200 OK`, `400 Bad Request`, `404 Not Found` (unknown owner) |
-
-### Sample Walkthrough (`Media Lab Lending Desk` & `Camera CAM-014`)
-
-1. **Create Lending Desk Profile:**
-   ```json
-   POST /api/profiles
-   {
-     "deskName": "Media Lab Lending Desk",
-     "email": "media-desk@example.test",
-     "equipmentSummary": "Camera and audio equipment",
-     "tags": ["media"]
-   }
-   ```
-   Returns `201 Created` with generated `id` (e.g. `1`).
-
-2. **Create Equipment Listing under that Profile:**
-   ```json
-   POST /api/listings
-   {
-     "assetName": "Camera CAM-014",
-     "description": "Mirrorless camera kit with battery and bag",
-     "tags": ["camera"],
-     "ownerId": 1
-   }
-   ```
-   Returns `201 Created` with `ownerId: 1` and `ownerDeskName: "Media Lab Lending Desk"`.
-
-3. **Search by Tag (Case-Insensitive Complete Tag Match):**
-   - `GET /api/profiles/search?tag=MeDiA` -> returns `[Media Lab Lending Desk]`
-   - `GET /api/listings/search?tag=CAMERA` -> returns `[Camera CAM-014]`
-   - Partial tags (`?tag=med`, `?tag=cam`) return `200 OK` with `[]`.
-
-4. **Retrieve Listings by Owner:**
-   - `GET /api/listings/by-owner/1` -> returns `[Camera CAM-014]`
-   - `GET /api/listings/by-owner/99999` -> returns `404 Not Found`
+| `POST` | `/api/listings` | `create` | `@Valid` `EquipmentItemCreateRequest` | `201 Created` (`EquipmentItemResponse`), `400`, `404` |
+| `GET` | `/api/listings` | `findAll` | `page` (`>= 0`), `size` (`1..100`) | `200 OK` (`EquipmentItemPageResponse`), `400` |
+| `GET` | `/api/listings/{id}` | `findById` | `@Positive id` | `200 OK` (`EquipmentItemResponse`), `400`, `404` |
+| `PUT` | `/api/listings/{id}` | `replace` | `@Positive id` + `@Valid` `ReplaceRequest` | `200 OK` (`EquipmentItemResponse`), `400`, `404` |
+| `PATCH` | `/api/listings/{id}` | `patch` | `@Positive id` + `@Valid` `PatchRequest` | `200 OK` (`EquipmentItemResponse`), `400`, `404` |
+| `GET` | `/api/listings/search?tag={tag}` | `searchByTag` | `tag` (1..40 trimmed), `page`, `size` | `200 OK` (`EquipmentItemPageResponse`), `400` |
+| `GET` | `/api/listings/by-owner/{ownerId}` | `findByOwnerId` | `@Positive ownerId`, `page`, `size` | `200 OK` (`EquipmentItemPageResponse`), `400`, `404` |
 
 ---
 
-## 3. DTOs, Entities & PUT vs PATCH Decisions
+## 3. Validation Rules, DTOs & PATCH Behaviour
 
-### Entity Boundaries & Relationships
-- JPA entities (`LendingDeskProfile`, `EquipmentItem` in `edu.sst.campusequipmentlending.entity`) never cross controller boundaries.
-- `EquipmentItem.owner` is a `@ManyToOne(fetch = FetchType.LAZY, optional = false)` relationship referencing `LendingDeskProfile` (`owner_id` foreign key).
-- Services map between entities and DTOs inside `@Transactional` boundaries and preserve generated entity IDs on updates.
+### Field Validation Rules (`CreateRequest`, `ReplaceRequest`, `PatchRequest`)
+- **Desk Name / Asset Name:** Required, non-blank, `2..100` characters after trimming (`@TrimmedLength`).
+- **Contact Email:** Required, valid email format, max `254` characters, unique case-insensitively.
+- **Equipment Summary / Description:** Required, non-blank, `5..1000` characters after trimming.
+- **Tags:** Array required (`@NotNull`), `0..10` tags (`@Size(max = 10)`), each tag non-blank and `1..40` characters after trimming.
+- **Owner ID:** Required positive integer (`@NotNull`, `@Positive`) referencing an existing `LendingDeskProfile`.
 
-### DTOs (`edu.sst.campusequipmentlending.dto`)
-- **Profile DTOs:** `LendingDeskProfileCreateRequest`, `LendingDeskProfileReplaceRequest`, `LendingDeskProfilePatchRequest`, `LendingDeskProfileResponse`
-- **Listing DTOs:** `EquipmentItemCreateRequest`, `EquipmentItemReplaceRequest`, `EquipmentItemPatchRequest`, `EquipmentItemResponse`
-
-### PUT (`replace`) vs PATCH (`patch`) & Explicit `null` Handling
-- **`PUT` (`ReplaceRequest`):** Replaces the full editable state of the resource while preserving its generated `id`. Required fields (`deskName`, `email`, `equipmentSummary` on profiles; `assetName`, `description`, `ownerId` on listings) must be valid and non-blank. Supplying `tags: null` or `tags: []` replaces the tag set with `[]`.
-- **`PATCH` (`PatchRequest`):** Uses field-presence boolean flags (`*Set`) triggered inside each setter during JSON deserialization so omitted keys and explicit `null` values are distinguished:
-  - **Omitted fields (`*Set == false`):** Left completely unchanged on the stored entity.
-  - **Explicit `null` on required scalar fields** (`deskName`, `email`, `equipmentSummary`, `assetName`, `description`, `ownerId`): Rejected with **`400 Bad Request`**, since required domain fields cannot be cleared to `null`.
-  - **Explicit `null` (or `[]`) on `tags`:** Clears the tag collection to `[]` while preserving all other fields. Any `null` or blank element inside a non-null `tags` list returns `400 Bad Request`.
-- **Conflict & Existence Checks:**
-  - `LendingDeskProfileRepository.findByEmailIgnoreCase` enforces case-insensitive email uniqueness (`409 Conflict` on create or when updating to an email owned by a different profile; keeping the profile's own email succeeds with `200 OK`).
-  - `EquipmentItemService.findByOwnerId` verifies `lendingDeskProfileRepository.existsById(ownerId)` before calling `equipmentItemRepository.findByOwner_Id(ownerId)`, returning `404 Not Found` for an unknown owner and `200 OK` (`[]`) for an existing owner with zero listings.
+### PUT vs PATCH & Explicit `null` Handling
+- **`PUT` (`ReplaceRequest`):** Full replacement of all editable fields while preserving generated `id`.
+- **`PATCH` (`PatchRequest`):** Uses setter presence flags (`*Set`) plus `@ValidProfilePatch` / `@ValidEquipmentItemPatch`:
+  - **Omitted fields (`*Set == false`):** Left unchanged. An empty `{}` PATCH body is a valid no-op (`200 OK`).
+  - **Explicit `null` on any field** (`deskName`, `email`, `equipmentSummary`, `assetName`, `description`, `tags`, `ownerId`): Rejected with **`400 Bad Request`** and field error details in `errors` before any data changes.
+  - **Empty array `{"tags": []}`:** Clears stored tags to `[]` while preserving all other fields.
 
 ---
 
-## 4. Postman Collection
+## 4. Custom Exceptions & Centralized Error Handling
 
-Import [`postman/CampusEquipmentLending.postman_collection.json`](postman/CampusEquipmentLending.postman_collection.json) into Postman to run all CRUD, walkthrough, PUT/PATCH, mixed-case tag search, and `400`/`404`/`409` checks.
+All exceptions in `edu.sst.campusequipmentlending.exception` are handled by `GlobalExceptionHandler` (`@RestControllerAdvice`), returning `ErrorResponse(status, message, path, errors)`:
+
+| Exception / Error | HTTP | Handler Method |
+|---|---|---|
+| `LendingDeskProfileNotFoundException` | `404` | `handleLendingDeskProfileNotFound` |
+| `EquipmentItemNotFoundException` | `404` | `handleEquipmentItemNotFound` |
+| `DuplicateLendingDeskProfileEmailException` | `409` | `handleDuplicateLendingDeskProfileEmail` |
+| `InvalidRequestException` | `400` | `handleInvalidRequest` |
+| `MethodArgumentNotValidException` | `400` | `handleBodyValidation` (includes field details in `errors`) |
+| `ConstraintViolationException` / `HandlerMethodValidationException` | `400` | `handleParameterValidation` (includes parameter details in `errors`) |
+| `HttpMessageNotReadableException` / `MethodArgumentTypeMismatchException` / `MissingServletRequestParameterException` | `400` | `handleMalformedRequest` |
+| `HttpRequestMethodNotSupportedException`, `HttpMediaTypeNotSupportedException`, etc. | `405`, `415`, ... | `handleFrameworkHttpErrors` |
+| `Exception` | `500` | `catchAll` (logs cause server-side; returns `"Internal server error"` with `{}` `errors`) |
 
 ---
 
-## 5. Verification Results
+## 5. Postman Collection & Verification
 
-### Automated Integration Tests (`.\mvnw.cmd test`)
-Ran against an in-memory H2 database configured in PostgreSQL compatibility mode (`src/test/resources/application.properties`):
-- **Result:** `Tests run: 4, Failures: 0, Errors: 0, Skipped: 0` (`BUILD SUCCESS`)
-- Covered scenarios in `CampusEquipmentLendingApiTests`:
-  - Full sample walkthrough (`Media Lab Lending Desk` + `Camera CAM-014`), case-insensitive complete-tag search (`MeDiA`, `CAMERA`), non-matching partial tag (`med`, `cam` -> `[]`), and owner lookup (`/api/listings/by-owner/{ownerId}`).
-  - Full CRUD, PUT vs PATCH field preservation, explicit `null` on `tags` vs explicit `null` on required fields (`400`), duplicate email (`409`), invalid inputs (`400`), and missing records (`404`).
-  - Unknown owner checks on create/patch/by-owner (`404`) and existing owner with no listings (`200 []`).
-  - Direct repository verification of `findDistinctByTag`, `findByEmailIgnoreCase`, and `findByOwner_Id`.
-
-### Live PostgreSQL & Restart Persistence Verification
-- **Status:** Pending local PostgreSQL database creation (`campus_equipment_lending`) and local credential configuration (`src/main/resources/application-local.properties` or `DB_*` environment variables).
+- Import [`postman/CampusEquipmentLending.postman_collection.json`](postman/CampusEquipmentLending.postman_collection.json) for all CRUD, pagination, tag search, and error test requests.
+- Automated integration tests live in [`src/test/java/edu/sst/campusequipmentlending/CampusEquipmentLendingApiTests.java`](src/test/java/edu/sst/campusequipmentlending/CampusEquipmentLendingApiTests.java) and run via `.\mvnw.cmd test`.

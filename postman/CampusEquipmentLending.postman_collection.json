@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "Campus Equipment Lending API (Lab 02)",
+    "name": "Campus Equipment Lending API (Lab 03)",
     "_postman_id": "a4d9c8e1-2b43-4f88-9e42-112233445566",
-    "description": "Spring Boot Lab 02 - Campus Equipment Lending API covering LendingDeskProfile (/api/profiles) and EquipmentItem (/api/listings), including walkthrough, PUT vs PATCH, mixed-case tag search, and 400/404/409 verification.",
+    "description": "Spring Boot Lab 03 - Campus Equipment Lending API covering validation, paginated collection endpoints, custom exceptions, and centralized ErrorResponse handling for LendingDeskProfile (/api/profiles) and EquipmentItem (/api/listings).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -24,7 +24,7 @@
       "name": "1. LendingDeskProfile (/api/profiles)",
       "item": [
         {
-          "name": "Create Profile (Walkthrough - Media Lab Lending Desk)",
+          "name": "Create Profile (Media Lab Lending Desk)",
           "request": {
             "method": "POST",
             "header": [
@@ -42,13 +42,17 @@
           }
         },
         {
-          "name": "List All Profiles",
+          "name": "List All Profiles (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles",
+              "raw": "{{baseUrl}}/api/profiles?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles"]
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         },
@@ -64,14 +68,18 @@
           }
         },
         {
-          "name": "Search Profiles By Tag (Mixed Case)",
+          "name": "Search Profiles By Tag (Paginated, Mixed Case)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/profiles/search?tag=MeDiA",
+              "raw": "{{baseUrl}}/api/profiles/search?tag=MeDiA&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles", "search"],
-              "query": [{ "key": "tag", "value": "MeDiA" }]
+              "query": [
+                { "key": "tag", "value": "MeDiA" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         },
@@ -112,7 +120,7 @@
           }
         },
         {
-          "name": "Patch Profile (Explicit null on tags -> clears tags)",
+          "name": "Patch Profile (Empty {} No-Op)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -120,7 +128,25 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tags\": null\n}"
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Patch Profile (Clear Tags with [])",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tags\": []\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
@@ -135,7 +161,7 @@
       "name": "2. EquipmentItem (/api/listings)",
       "item": [
         {
-          "name": "Create Listing (Walkthrough - Camera CAM-014)",
+          "name": "Create Listing (Camera CAM-014)",
           "request": {
             "method": "POST",
             "header": [
@@ -153,13 +179,17 @@
           }
         },
         {
-          "name": "List All Listings",
+          "name": "List All Listings (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings",
+              "raw": "{{baseUrl}}/api/listings?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings"]
+              "path": ["api", "listings"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         },
@@ -175,25 +205,33 @@
           }
         },
         {
-          "name": "Search Listings By Tag (Mixed Case)",
+          "name": "Search Listings By Tag (Paginated, Mixed Case)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/search?tag=CaMeRa",
+              "raw": "{{baseUrl}}/api/listings/search?tag=camera&page=0&size=10",
               "host": ["{{baseUrl}}"],
               "path": ["api", "listings", "search"],
-              "query": [{ "key": "tag", "value": "CaMeRa" }]
+              "query": [
+                { "key": "tag", "value": "camera" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         },
         {
-          "name": "Get Listings By Owner",
+          "name": "Get Listings By Owner (Paginated)",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/by-owner/{{profileId}}",
+              "raw": "{{baseUrl}}/api/listings/by-owner/{{profileId}}?page=0&size=10",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "by-owner", "{{profileId}}"]
+              "path": ["api", "listings", "by-owner", "{{profileId}}"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
             }
           }
         },
@@ -236,8 +274,147 @@
       ]
     },
     {
-      "name": "3. Error & Edge Cases (400 / 404 / 409 / Empty [])",
+      "name": "3. Pagination Edge Cases (200 OK)",
       "item": [
+        {
+          "name": "Out-of-Range Page (200 OK empty content)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles?page=99&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"],
+              "query": [
+                { "key": "page", "value": "99" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search Non-Existent Tag (200 OK totalPages=0, first=true, last=true)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/search?tag=nonexistent&page=0&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "search"],
+              "query": [
+                { "key": "tag", "value": "nonexistent" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Validation, Error & Edge Cases (400 / 404 / 405 / 409 / 415)",
+      "item": [
+        {
+          "name": "Invalid Profile Create (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskName\": \"X\",\n  \"email\": \"invalid-email\",\n  \"equipmentSummary\": \"abcd\",\n  \"tags\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Profile Patch Explicit Null (400 Bad Request)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskName\": null,\n  \"tags\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Path ID (400 Bad Request)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "0"]
+            }
+          }
+        },
+        {
+          "name": "Wrong Path Variable Type (400 Bad Request)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/abc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles", "abc"]
+            }
+          }
+        },
+        {
+          "name": "Invalid Paging Params (400 Bad Request)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings?page=-1&size=101",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings"],
+              "query": [
+                { "key": "page", "value": "-1" },
+                { "key": "size", "value": "101" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Blank Tag Search (400 Bad Request)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/search?tag=%20%20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "listings", "search"],
+              "query": [{ "key": "tag", "value": "  " }]
+            }
+          }
+        },
+        {
+          "name": "Malformed JSON Body (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{invalid-json"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
+            }
+          }
+        },
         {
           "name": "Duplicate Contact Email (409 Conflict)",
           "request": {
@@ -247,48 +424,12 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"deskName\": \"Duplicate Desk\",\n  \"email\": \"MEDIA-DESK@example.test\",\n  \"equipmentSummary\": \"Duplicate check\",\n  \"tags\": [\"media\"]\n}"
+              "raw": "{\n  \"deskName\": \"Duplicate Desk\",\n  \"email\": \"MEDIA-DESK@example.test\",\n  \"equipmentSummary\": \"Duplicate email verification\",\n  \"tags\": [\"media\"]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/profiles",
               "host": ["{{baseUrl}}"],
               "path": ["api", "profiles"]
-            }
-          }
-        },
-        {
-          "name": "Invalid Profile Input (400 Bad Request)",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"deskName\": \"\",\n  \"email\": \"invalid-email\",\n  \"equipmentSummary\": \"\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/profiles",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles"]
-            }
-          }
-        },
-        {
-          "name": "Patch Explicit Null on Required Field (400 Bad Request)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"deskName\": null\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profiles", "{{profileId}}"]
             }
           }
         },
@@ -304,20 +445,13 @@
           }
         },
         {
-          "name": "Create Listing With Unknown Owner (404 Not Found)",
+          "name": "Missing Listing By ID (404 Not Found)",
           "request": {
-            "method": "POST",
-            "header": [
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"assetName\": \"Orphan Camera\",\n  \"description\": \"Missing owner\",\n  \"tags\": [\"camera\"],\n  \"ownerId\": 99999\n}"
-            },
+            "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/listings",
+              "raw": "{{baseUrl}}/api/listings/99999",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings"]
+              "path": ["api", "listings", "99999"]
             }
           }
         },
@@ -333,14 +467,31 @@
           }
         },
         {
-          "name": "Search Non-Existent Tag (200 OK [])",
+          "name": "Unsupported HTTP Method (405 Method Not Allowed)",
           "request": {
-            "method": "GET",
+            "method": "DELETE",
             "url": {
-              "raw": "{{baseUrl}}/api/listings/search?tag=nonexistent",
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "listings", "search"],
-              "query": [{ "key": "tag", "value": "nonexistent" }]
+              "path": ["api", "profiles", "{{profileId}}"]
+            }
+          }
+        },
+        {
+          "name": "Unsupported Media Type (415)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "text/plain" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "plain text payload"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profiles"]
             }
           }
         }
